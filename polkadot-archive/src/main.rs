@@ -17,68 +17,61 @@
 //! Specify types for a specific Blockchain -- E.G Kusama/Polkadot and run the archive node with these types
 
 use failure::Error;
-use substrate_archive::{ System };
-use diesel::Queryable;
-use sr_primitives::{generic::Era, traits::StaticLookup};
+use substrate_archive::{ System, Module, ExtractCall, srml::{FinalityCall, TimestampCall}, SrmlExt, NotHandled};
+use polkadot_runtime::{Runtime as RuntimeT, Call};
+use codec::{Encode, Decode, Input, Error as CodecError};
+
 
 fn main() -> Result<(), Error> {
     substrate_archive::run::<Runtime>().map_err(Into::into)
 }
 
+// Passthrough traits (Boilerplate)
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct CallWrapper { inner: Call }
+impl Encode for CallWrapper {
+    fn encode(&self) -> Vec<u8> {
+        self.inner.encode()
+    }
+}
+
+impl Decode for CallWrapper {
+    fn decode<I: Input>(input: &mut I) -> Result<Self, CodecError> {
+        let decoded: Call = Decode::decode(input)?;
+        Ok(CallWrapper {
+            inner: decoded
+        })
+    }
+}
+
+impl ExtractCall for CallWrapper {
+    fn extract_call(&self) -> (Module, &dyn SrmlExt) {
+        match &self.inner {
+            Call::Timestamp(call) => {
+                (Module::Timestamp, call)
+            },
+            Call::FinalityTracker(call) => {
+                (Module::FinalityTracker, call)
+            },
+            _ => {
+                println!("Unsupported Module");
+                (Module::NotHandled, &NotHandled)
+            }
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Runtime;
-
 impl System for Runtime {
-    #[allow(dead_code)]
-    type Index = <node_runtime::Runtime as srml_system::Trait>::Index;
-    type BlockNumber = <node_runtime::Runtime as srml_system::Trait>::BlockNumber;
-    type Hash = <node_runtime::Runtime as srml_system::Trait>::Hash;
-    type Hashing = <node_runtime::Runtime as srml_system::Trait>::Hashing;
-    #[allow(dead_code)]
-    type AccountId = <node_runtime::Runtime as srml_system::Trait>::AccountId;
-    type Lookup = <node_runtime::Runtime as srml_system::Trait>::Lookup;
-    type Header = <node_runtime::Runtime as srml_system::Trait>::Header;
-    type Event = <node_runtime::Runtime as srml_system::Trait>::Event;
-
-    type SignedExtra = (
-        srml_system::CheckVersion<node_runtime::Runtime>,
-        srml_system::CheckGenesis<node_runtime::Runtime>,
-        srml_system::CheckEra<node_runtime::Runtime>,
-        srml_system::CheckNonce<node_runtime::Runtime>,
-        srml_system::CheckWeight<node_runtime::Runtime>,
-        srml_balances::TakeFees<node_runtime::Runtime>,
-    );
-    fn extra(nonce: Self::Index) -> Self::SignedExtra {
-        (
-            srml_system::CheckVersion::<node_runtime::Runtime>::new(),
-            srml_system::CheckGenesis::<node_runtime::Runtime>::new(),
-            srml_system::CheckEra::<node_runtime::Runtime>::from(Era::Immortal),
-            srml_system::CheckNonce::<node_runtime::Runtime>::from(nonce),
-            srml_system::CheckWeight::<node_runtime::Runtime>::new(),
-            srml_balances::TakeFees::<node_runtime::Runtime>::from(0),
-        )
-    }
+    type Call = CallWrapper;
+    type Index = <RuntimeT as system::Trait>::Index;
+    type BlockNumber = <RuntimeT as system::Trait>::BlockNumber;
+    type Hash = <RuntimeT as system::Trait>::Hash;
+    type Hashing = <RuntimeT as system::Trait>::Hashing;
+    type AccountId = <RuntimeT as system::Trait>::AccountId;
+    type Lookup = <RuntimeT as system::Trait>::Lookup;
+    type Header = <RuntimeT as system::Trait>::Header;
+    type Event = <RuntimeT as system::Trait>::Event;
+    type SignedExtra = polkadot_runtime::SignedExtra;
 }
-/*
-impl From<<node_runtime::Runtime as srml_system::Trait>::BlockNumber> for i64 {
-    fn from(block: <node_runtime::Runtime as srml_system::Trait>::BlockNumber ) -> i64 {
-        i64::from(block)
-    }
-}
-*/
-
-/*
-impl Balances for Runtime {
-    type Balance = <node_runtime::Runtime as srml_balances::Trait>::Balance;
-}
-impl Contracts for Runtime {}
- */
-
-#[allow(dead_code)]
-type Index = <Runtime as System>::Index;
-#[allow(dead_code)]
-type AccountId = <Runtime as System>::AccountId;
-// #[allow(dead_code)]
-// type Address = <<Runtime as System>::Lookup as StaticLookup>::Source;
-// #[allow(dead_code)]
-// type Balance = <Runtime as Balances>::Balance;
