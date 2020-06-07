@@ -33,7 +33,7 @@ pub fn main() {
     keys.push(StorageKey(system_accounts));
 
     let conf = ArchiveConfig {
-        db_url: "/home/insipx/.local/share/polkadot/chains/ksmcc4/db".into(),
+        db_url: "/home/insipx/.local/share/polkadot/chains/ksmcc3/db".into(),
         rpc_url: "ws://127.0.0.1:9944".into(),
         psql_url: None,
         cache_size: 8192,
