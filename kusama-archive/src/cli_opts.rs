@@ -36,6 +36,7 @@ impl CliOpts {
         };
         let file = matches.value_of("config").expect("Config is a required value");
 
+
         CliOpts {
             file: PathBuf::from(file), log_level
         }
