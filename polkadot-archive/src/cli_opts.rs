@@ -43,6 +43,7 @@ impl CliOpts {
             .value_of("chain")
             .expect("Chain is a required value");
 
+
         CliOpts {
             file: PathBuf::from(file),
             log_level,
