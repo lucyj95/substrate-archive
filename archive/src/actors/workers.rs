@@ -21,10 +21,11 @@ mod metadata;
 pub use self::aggregator::Aggregator;
 pub use self::metadata::Metadata;
 
-use super::{connect, ActorContext};
+use super::{actor_pool::ActorPool, connect, ActorContext};
 pub use crate::database::Database;
 
 /// any messages defined in the workers
 pub mod msg {
+    pub use super::aggregator::IncomingData;
     pub use super::database::VecStorageWrap;
 }
