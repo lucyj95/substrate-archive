@@ -28,46 +28,39 @@
 //      Inserts block number into queue
 //  
 
-use crate::types::ThreadPool;
+use super::{ActorPool, GetState, DatabaseActor};
+use crate::{types::{ThreadPool, Block}, backend::BlockChanges};
 use xtra::prelude::*;
 use std::fmt::Debug;
 use std::sync::Arc;
+use sp_runtime::traits::Block as BlockT;
 
-type Pool<I, O> = Arc<dyn ThreadPool<In = I, Out = O>>;
-pub struct BlockExecQueue<I, O, A> {
-    pool: Pool<I, O>,
-    tx: flume::Sender<I>,
-    rx: Option<flume::Receiver<I>>,
+pub struct BlockExecQueue<B: BlockT> {
+    pool: Arc<dyn ThreadPool<In = Block<B>, Out = BlockChanges<B>>>,
+    tx: flume::Sender<B>,
+    rx: Option<flume::Receiver<B>>,
     /// internal buffer holding all items that need to be built
-    queue: Vec<I>,
+    queue: Vec<u32>,
     /// Address to send outputs to
-    out_addr: Address<A>
+    db: Address<ActorPool<DatabaseActor<B>>>,
 }
 
-impl<I, O, A> ExecQueue<I, O, A> 
-where   
-    I: Send + Sync,
-    O: Send + Sync + Debug,
-    A: Actor
-{
-    pub fn new(pool: Pool<I, O>, queue: Vec<I>, actor: Address<A>, size: usize) -> Self {
+impl<B: BlockT> BlockExecQueue<B> {
+    pub fn new(pool: impl ThreadPool<In = Block<B>, Out = BlockChanges<B>>, db: Address<ActorPool<DatabaseActor<B>>>, size: usize) -> Self {
         let (tx, rx) = flume::bounded(size);
-        let out_addr = Arc::new(actor);
+        let queue = Vec::new(); 
+        
         Self {
-            pool: pool,
+            pool: Arc::new(pool),
             tx,
             rx: Some(rx),
             queue,
-            out_addr,
+            db,
         }
     }
 }
 
-impl<I, O, A> Actor for ExecQueue<I, O, A> 
-where
-    I: Send + Sync + Debug,
-    O: Send + Sync + Debug,
-{
+impl<B: BlockT> Actor for BlockExecQueue<B> {
     fn started(&mut self, ctx: &mut Context<Self>) {
         let rx = self.rx.take().unwrap();
         let pool = self.pool.clone();
@@ -77,7 +70,7 @@ where
             for change in work_rx.recv_async().await {
                 let new_work = rx.recv_async().await.unwrap();
                 pool.add_task(vec![new_work], work_tx);
-                if let Err(_) = addr.send(Out(change)).await {
+                if let Err(_) = addr.send(change).await {
                     break;
                 }
             }
@@ -92,51 +85,42 @@ where
         
     }
 }
-
+/*
 struct Out<O: Send + Sync>(O);
 impl<O: Send + Sync> Message for Out<O> {
     type  Result = ();
 }
+*/
 
 #[async_trait::async_trait]
-impl<I, O, A> Handler<Out<O>> for ExecQueue<I, O, A> 
-where
-    I: Send + Sync + Debug,
-    O: Send + Sync + Debug,
-{
-    async fn handle(&mut self, change: Out<O>, ctx: &mut Context<Self>) {
+impl<B: BlockT> Handler<BlockChanges<B>> for BlockExecQueue<B>  {
+    async fn handle(&mut self, changes: BlockChanges<B>, ctx: &mut Context<Self>) {
         println!("Fuck yeah"); 
     }
 }
 
-pub struct In<I: Send + Sync>(pub I);
-impl<I: Send + Sync> Message for In<I> {
+pub struct In(pub u32);
+impl Message for In {
     type Result = ();
 }
 
 #[async_trait::async_trait]
-impl<I, O, A> Handler<In<I>> for ExecQueue<I, O, A> 
-where
-    I:  Send + Sync + Debug,
-    O: Send + Sync + Debug 
-{
-    async fn handle(&mut self, incoming: In<I>, ctx: &mut Context<Self>) {
+impl<B: BlockT> Handler<In> for BlockExecQueue<B>  {
+    async fn handle(&mut self, num: In, ctx: &mut Context<Self>) {
         println!("Hello");
     }
 }
 
-pub struct BatchIn<I: Send + Sync>(pub Vec<I>);
-impl<I: Send + Sync> Message for BatchIn<I> {
+
+pub struct BatchIn(pub Vec<u32>);
+impl Message for BatchIn {
     type Result = ();
 }
 
+
 #[async_trait::async_trait]
-impl<I, O, A> Handler<BatchIn<I>> for ExecQueue<I, O, A> 
-where
-    I: Send + Sync + Debug,
-    O: Send + Sync + Debug, 
-{
-    async fn handle(&mut self, incoming: BatchIn<I>, ctx: &mut Context<Self>) {
+impl<B: BlockT> Handler<BatchIn> for BlockExecQueue<B> {
+    async fn handle(&mut self, incoming: BatchIn, ctx: &mut Context<Self>) {
         println!("Hello");
     }
 }
