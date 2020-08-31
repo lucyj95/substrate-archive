@@ -14,20 +14,17 @@
 // You should have received a copy of the GNU General Public License
 // along with substrate-archive.  If not, see <http://www.gnu.org/licenses/>.
 
-mod aggregator;
+mod blocks;
 mod database;
 mod metadata;
+mod storage_aggregator;
 
-pub use self::aggregator::Aggregator;
-pub use self::database::GetState;
-pub use self::metadata::Metadata;
+/// Database message to get state internal database state
+pub use self::database::*;
+pub use self::metadata::*;
+pub use blocks::*;
+pub use database::*;
+pub use storage_aggregator::*;
 
-pub use super::generators::Generator;
-use super::{actor_pool::ActorPool, connect, ActorContext};
-pub use database::DatabaseActor;
-
-/// any messages defined in the workers
-pub mod msg {
-    pub use super::aggregator::IncomingData;
-    pub use super::database::VecStorageWrap;
-}
+use super::actor_pool::ActorPool;
+use super::msg::Die;
